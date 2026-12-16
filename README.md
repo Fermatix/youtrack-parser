@@ -36,6 +36,28 @@ variables and refuses redirects and cross-origin downloads. HTTP is accepted onl
 loopback for synthetic tests. After an interrupted or failed run, keep the partial files
 private and retry in a new directory. Do not combine snapshots.
 
+### Project-scoped snapshots (one or all)
+
+For metadata-only exports, choose **one** of the commands below. Each needs a fresh
+output directory and a private literal `KEY=value` config. The `--one` config must
+also include `YOUTRACK_PROJECT=DEV` (use the actual short name). The `--all`
+config must contain only the URL and token, never a project selector.
+
+```sh
+.venv/bin/python -I -m youtrack_parser.snapshot --one --env-file ../private/one.env --raw ../private/one
+.venv/bin/python -I -m youtrack_parser.snapshot --all --env-file ../private/all.env --raw ../private/all
+```
+
+Single mode never lists projects. Both modes page through project-specific issue
+and article endpoints, validate project membership, limit linked records to IDs,
+and never follow links to other projects. Comments and attachment metadata travel
+with their parent records; large issue comment and attachment collections are
+re-read via the corresponding paginated subresource. A missing collection or a
+visible issue comment count mismatch fails the run. As with other exports,
+permissions, concurrent changes and server-side nested limits can affect coverage.
+The commands enforce TLS, fail-fast and metadata-only mode. On any nonzero exit
+keep the partial directory private and start over in a fresh directory.
+
 ### Files and checks
 
 Every JSONL line contains `entity`, `exported_at` (UTC) and `payload`:
@@ -58,7 +80,9 @@ Only a **successful** `--fail-fast --no-download-attachments` snapshot produces
 - `field_fallbacks`: resource names for which a narrower REST field set was used after
   a rejected field probe. Possible values: `projects`, `issues`, `issue_comments`, `articles`;
 - `issues_with_comments_count`: number of issues where the returned `commentsCount` was
-  checked against the number of comments retrieved.
+  checked against the number of visible comments retrieved;
+- `deleted_comments_excluded`: number of explicitly soft-deleted issue comments
+  omitted from the snapshot. No other comments are dropped to force a match.
 
 Project requests omit the optional `startingNumber` counter because some YouTrack
 instances return HTTP 500 when it is requested. This does not filter issues or

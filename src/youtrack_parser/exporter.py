@@ -201,15 +201,22 @@ class YouTrackExporter:
 
     @staticmethod
     def _check_comments(issue: dict, comments: list[dict], stats: dict[str, int]) -> None:
-        count = issue.get("commentsCount")
-        if count is not None:
-            if type(count) is not int or count != len(comments):
-                raise YouTrackApiError("commentsCount does not match the issue comments returned")
-            stats["issues_with_comments_count"] += 1
         for comment in comments:
             ref = comment.get("issue")
             if isinstance(ref, dict) and ref.get("id") not in (None, issue["id"]):
                 raise YouTrackApiError("Comment belongs to another issue")
+        # commentsCount counts visible comments. Never trim by position or guess.
+        visible = [item for item in comments if item.get("deleted") is not True]
+        count = issue.get("commentsCount")
+        if count is not None:
+            if type(count) is not int or count != len(visible):
+                raise YouTrackApiError("commentsCount does not match the issue comments returned")
+            stats["issues_with_comments_count"] += 1
+        if len(visible) != len(comments):
+            stats["deleted_comments_excluded"] = (
+                stats.get("deleted_comments_excluded", 0) + len(comments) - len(visible)
+            )
+            comments[:] = visible
 
     def _safe_iter(self, source_label: str, iterator: Any) -> Any:
         try:

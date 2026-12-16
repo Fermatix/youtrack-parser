@@ -33,6 +33,7 @@ def write_manifest(directory: Path, stats: dict[str, int], field_fallbacks: set[
         "counts": {key: stats[key] for key in (*RAW_FILES, "comments", "attachments")},
         "files": files,
         "field_fallbacks": sorted(field_fallbacks),
+        "deleted_comments_excluded": stats.get("deleted_comments_excluded", 0),
         "issues_with_comments_count": stats["issues_with_comments_count"],
     }
     # Readers must never see a partially written completion marker.
