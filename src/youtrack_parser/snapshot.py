@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 import re
+import stat
 import sys
 from collections.abc import Iterator
 from pathlib import Path
@@ -124,14 +125,35 @@ class ProjectSnapshot(yt.YouTrackClient):
         yield from self._nested(article_id, "articles", "attachments", yt.ARTICLE_ATTACHMENT_FIELDS)
 
 
+def private_config(path: Path) -> str:
+    """Repair editor-created permissions before reading from the same descriptor."""
+    reason = "Private config required"
+    parent = path.parent.lstat()
+    require(stat.S_ISDIR(parent.st_mode) and parent.st_uid == os.geteuid(), reason)
+    require(not parent.st_mode & 0o022, reason)
+    entry = path.lstat()
+    require(stat.S_ISREG(entry.st_mode) and entry.st_nlink == 1, reason)
+    require(entry.st_uid == os.geteuid(), reason)
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+    with os.fdopen(os.open(path, flags), "r", encoding="utf-8") as stream:
+        fd = stream.fileno()
+        current = os.fstat(fd)
+        require(os.path.samestat(entry, current) and current.st_nlink == 1, reason)
+        mode = stat.S_IMODE(current.st_mode)
+        if mode & 0o077:
+            # Never grant permissions or chmod arbitrary paths supplied to the CLI.
+            require(path.name == ".env" and mode in (0o604, 0o640, 0o644), reason)
+            os.fchmod(fd, 0o600)
+        checked = os.fstat(fd)
+        require(stat.S_IMODE(checked.st_mode) in (0o400, 0o600), reason)
+        require(checked.st_nlink == 1 and os.path.samestat(checked, path.lstat()), reason)
+        return stream.read()
+
+
 def configure(path: Path, raw: Path, one: bool) -> tuple[ExportConfig, str | None]:
-    require(
-        path.is_file() and not path.is_symlink() and not path.stat().st_mode & 0o077,
-        "Private config required",
-    )
     require(not raw.exists() and not raw.is_symlink(), "Fresh directory required")
     cfg = {}
-    for line in path.read_text(encoding="utf-8").splitlines():
+    for line in private_config(path).splitlines():
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         key, sep, val = line.partition("=")

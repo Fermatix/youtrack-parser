@@ -85,6 +85,39 @@ def test_scoped_snapshot(tmp_path, monkeypatch, one, failure):
     assert "deleted-text" not in (config.output_dir / "issues.jsonl").read_text()
 
 
+@pytest.mark.parametrize("one", [True, False])
+@pytest.mark.parametrize("mode", [0o600, 0o604, 0o640, 0o644])
+def test_editor_permissions_are_tightened_before_config_use(tmp_path, one, mode):
+    expected, code = settings(tmp_path, one)
+    env = tmp_path / "secrets" / ".env"
+    original = env.read_bytes()
+    env.chmod(mode)
+    config, actual = configure(env, tmp_path / "raw", one)
+    assert (config.token, actual) == (expected.token, code)
+    assert env.stat().st_mode & 0o777 == 0o600
+    assert env.read_bytes() == original
+
+
+@pytest.mark.parametrize("kind", ["symlink", "hardlink", "other_file", "writable"])
+def test_unsafe_config_is_not_modified(tmp_path, kind):
+    folder = tmp_path / "secrets"
+    folder.mkdir(mode=0o700)
+    target = folder / ("other" if kind != "writable" else ".env")
+    target.write_text("example")
+    target.chmod(0o666 if kind == "writable" else 0o644)
+    cfg = folder / ".env"
+    if kind == "symlink":
+        cfg.symlink_to(target)
+    elif kind == "hardlink":
+        cfg.hardlink_to(target)
+    else:
+        cfg = target
+    before = target.stat().st_mode
+    with pytest.raises(YouTrackApiError, match="Private config required"):
+        configure(cfg, tmp_path / "raw", True)
+    assert target.stat().st_mode == before
+
+
 def test_reject_cross_mode_config(tmp_path):
     settings(tmp_path, True)
     with pytest.raises(YouTrackApiError):

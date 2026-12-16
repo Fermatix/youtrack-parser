@@ -43,6 +43,10 @@ output directory and a private literal `KEY=value` config. The `--one` config mu
 also include `YOUTRACK_PROJECT=DEV` (use the actual short name). The `--all`
 config must contain only the URL and token, never a project selector.
 
+If an editor saves the local `.env` with mode `0644`, `0640` or `0604`, the
+snapshot reader automatically sets `0600` before reading it. It checks the owner,
+file type, link count and parent directory, and never rewrites the settings.
+
 ```sh
 .venv/bin/python -I -m youtrack_parser.snapshot --one --env-file ../private/one.env --raw ../private/one
 .venv/bin/python -I -m youtrack_parser.snapshot --all --env-file ../private/all.env --raw ../private/all
