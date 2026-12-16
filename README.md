@@ -60,6 +60,10 @@ Only a **successful** `--fail-fast --no-download-attachments` snapshot produces
 - `issues_with_comments_count`: number of issues where the returned `commentsCount` was
   checked against the number of comments retrieved.
 
+Project requests omit the optional `startingNumber` counter because some YouTrack
+instances return HTTP 500 when it is requested. This does not filter issues or
+change their identifiers (`idReadable` and `numberInProject`).
+
 The exporter follows `$skip` to an empty page even if the server caps `$top`. It rejects
 HTTP failures, unexpected response shapes, missing or repeated paginated IDs, comment
 count mismatches, and a snapshot with neither projects nor articles. Verify the three

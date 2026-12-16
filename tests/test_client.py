@@ -24,6 +24,14 @@ def _make_config(tmp_path: Path) -> ExportConfig:
     )
 
 
+def test_project_projections_omit_incompatible_counter() -> None:
+    # Some YouTrack versions return HTTP 500 even for id,shortName,startingNumber.
+    for fields in PROJECT_FIELDS_CANDIDATES:
+        assert "startingNumber" not in fields
+        assert {"id", "shortName"} <= set(fields.split(","))
+    assert "numberInProject" in ISSUE_FIELDS
+
+
 def test_iter_projects_requests_expanded_fields(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
